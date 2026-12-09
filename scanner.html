@@ -3,89 +3,221 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Quét mã IMEI</title>
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1, maximum-scale=1">
 
-  <script src="https://unpkg.com/@zxing/browser@latest"></script>
+  <title>Quét mã vạch IMEI</title>
+
+  <!-- ZXing chuyên đọc mã vạch -->
+  <script src="https://unpkg.com/@zxing/browser@0.2.1"></script>
 
   <style>
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
 
     body {
       margin: 0;
-      padding: 16px;
+      padding: 14px;
       font-family: Arial, sans-serif;
       background: #f1f5f9;
       color: #172033;
     }
 
     .container {
+      width: 100%;
       max-width: 480px;
       margin: auto;
-      background: white;
       padding: 18px;
+      background: white;
       border-radius: 14px;
+      box-shadow: 0 3px 15px rgba(0,0,0,.06);
     }
 
-    h2 { margin-top: 0; }
+    h2 {
+      margin: 0 0 8px;
+      font-size: 21px;
+    }
+
+    .description {
+      color: #64748b;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 15px;
+    }
+
+    .camera-box {
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+      background: #111;
+      border-radius: 12px;
+    }
 
     video {
-      width: 100%;
-      background: #111;
-      border-radius: 10px;
       display: block;
-      min-height: 220px;
-      object-fit: cover;
+      width: 100%;
+      height: 300px;
+      object-fit: contain;
+      background: #111;
+    }
+
+    /* Khung định vị mã vạch */
+    .scan-guide {
+      position: absolute;
+      top: 50%;
+      left: 7%;
+      width: 86%;
+      height: 100px;
+      transform: translateY(-50%);
+      border: 2px solid #22c55e;
+      border-radius: 8px;
+      pointer-events: none;
+    }
+
+    .scan-guide::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      border-top: 1px solid rgba(34,197,94,.8);
+    }
+
+    #status {
+      padding: 12px;
+      margin-top: 12px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .success {
+      background: #dcfce7 !important;
+      color: #166534;
+    }
+
+    .error {
+      background: #fee2e2 !important;
+      color: #991b1b;
+    }
+
+    label {
+      display: block;
+      margin-top: 16px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    input {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      margin-top: 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 18px;
+      letter-spacing: 1px;
     }
 
     button {
       width: 100%;
       padding: 13px;
-      margin-top: 12px;
+      margin-top: 10px;
       border: 0;
       border-radius: 8px;
       background: #2563eb;
       color: white;
-      font-size: 16px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
     }
 
-    button.secondary { background: #475569; }
-
-    input {
-      width: 100%;
-      padding: 12px;
-      margin-top: 12px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      font-size: 17px;
+    button.secondary {
+      background: #475569;
     }
 
-    #status {
-      margin-top: 12px;
-      font-size: 14px;
-      line-height: 1.5;
-      overflow-wrap: anywhere;
+    button.success-btn {
+      background: #16a34a;
+    }
+
+    button:disabled {
+      opacity: .5;
+    }
+
+    .tip {
+      margin-top: 14px;
+      color: #64748b;
+      font-size: 12px;
+      line-height: 1.6;
     }
   </style>
 </head>
 
 <body>
+
 <div class="container">
-  <h2>Quét mã IMEI</h2>
 
-  <video id="video" autoplay muted playsinline></video>
+  <h2>Quét mã vạch IMEI</h2>
 
-  <div id="status">Đang chuẩn bị camera...</div>
+  <div class="description">
+    Đưa mã vạch sọc đen trắng vào giữa khung xanh.
+    Giữ điện thoại ổn định để camera lấy nét.
+  </div>
 
-  <input id="manualImei"
-         type="text"
-         inputmode="numeric"
-         maxlength="15"
-         placeholder="Hoặc nhập IMEI thủ công">
+  <div class="camera-box">
+    <video id="video"
+           autoplay
+           muted
+           playsinline></video>
 
-  <button id="sendBtn">Gửi IMEI về trang sản phẩm</button>
-  <button class="secondary" id="retryBtn">Mở lại camera</button>
-  <button class="secondary" id="closeBtn">Đóng trang quét</button>
+    <div class="scan-guide"></div>
+  </div>
+
+  <div id="status">
+    Đang chuẩn bị camera...
+  </div>
+
+  <label for="manualImei">IMEI nhận diện được</label>
+
+  <input
+    id="manualImei"
+    type="text"
+    inputmode="numeric"
+    maxlength="15"
+    placeholder="Nhập hoặc quét IMEI 15 số"
+  >
+
+  <button id="sendBtn" class="success-btn">
+    Gửi IMEI về trang sản phẩm
+  </button>
+
+  <button id="retryBtn">
+    Quét lại mã vạch
+  </button>
+
+  <button id="torchBtn" class="secondary">
+    Bật đèn flash
+  </button>
+
+  <button id="closeBtn" class="secondary">
+    Đóng trang quét
+  </button>
+
+  <div class="tip">
+    Lưu ý:
+    <br>
+    - Đưa toàn bộ chiều dài mã vạch vào khung hình.
+    <br>
+    - Không để mã vạch quá nhỏ hoặc bị lóa.
+    <br>
+    - Di chuyển điện thoại chậm để camera lấy nét.
+    <br>
+    - Nếu mã vạch có hai IMEI, hãy chọn đúng IMEI cần nhập.
+  </div>
+
 </div>
 
 <script>
@@ -97,13 +229,17 @@
   const targetOrigin = params.get('targetOrigin');
 
   let controls = null;
-  let currentImei = '';
+  let scanToken = 0;
+  let torchEnabled = false;
 
-  function showStatus(message) {
+  function showStatus(message, type = '') {
     statusBox.textContent = message;
+    statusBox.className = type;
   }
 
   function stopScanner() {
+    scanToken++;
+
     if (controls) {
       controls.stop();
       controls = null;
@@ -113,70 +249,169 @@
       video.srcObject.getTracks().forEach(track => track.stop());
       video.srcObject = null;
     }
+
+    torchEnabled = false;
+    document.getElementById('torchBtn').textContent = 'Bật đèn flash';
   }
 
   async function startScanner() {
     stopScanner();
 
+    const currentToken = scanToken;
+    let decoded = false;
+
+    manualImei.value = '';
+
     if (!window.isSecureContext) {
-      showStatus('Trang quét cần được mở bằng HTTPS.');
+      showStatus('Trang quét phải được mở bằng HTTPS.', 'error');
       return;
     }
 
     if (!navigator.mediaDevices?.getUserMedia) {
-      showStatus('Trình duyệt không hỗ trợ truy cập camera.');
+      showStatus('Trình duyệt không hỗ trợ camera.', 'error');
       return;
     }
 
-    if (!window.ZXingBrowser?.BrowserMultiFormatReader) {
-      showStatus('Không tải được thư viện quét mã. Hãy kiểm tra Internet.');
+    if (!window.ZXingBrowser ||
+        !ZXingBrowser.BrowserMultiFormatOneDReader) {
+      showStatus(
+        'Không tải được thư viện quét mã vạch. Hãy kiểm tra kết nối Internet.',
+        'error'
+      );
       return;
     }
 
-    showStatus('Đang yêu cầu quyền truy cập camera...');
+    showStatus('Đang yêu cầu quyền camera...');
 
     try {
-      const reader = new ZXingBrowser.BrowserMultiFormatReader();
+      /*
+       * Reader chuyên xử lý mã vạch 1D:
+       * Code 128, Code 39, EAN, ITF...
+       */
+      const reader =
+        new ZXingBrowser.BrowserMultiFormatOneDReader(
+          undefined,
+          {
+            delayBetweenScanAttempts: 150,
+            delayBetweenScanSuccess: 300,
+            tryPlayVideoTimeout: 10000
+          }
+        );
 
       const resultControls = await reader.decodeFromConstraints(
         {
           audio: false,
           video: {
             facingMode: { ideal: 'environment' },
-            width: { ideal: 1280 },
-            height: { ideal: 720 }
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
           }
         },
         video,
         (result, error) => {
-          if (!result) return;
 
-          const raw = result.getText().trim();
-          const matches = raw.match(/\d{15}/g);
-
-          if (!matches || matches.length !== 1) {
-            showStatus('Đã đọc được mã nhưng không tìm thấy duy nhất một IMEI 15 số: ' + raw);
+          if (currentToken !== scanToken || !result || decoded) {
             return;
           }
 
-          currentImei = matches[0];
-          manualImei.value = currentImei;
+          const raw = String(result.getText() || '').trim();
 
-          showStatus('Đã nhận diện IMEI: ' + currentImei);
-          stopScanner();
+          // Lấy các chữ số trong nội dung mã vạch
+          const digits = raw.replace(/\D/g, '');
+
+          if (digits.length !== 15) {
+            showStatus(
+              'Đã đọc được mã vạch nhưng dữ liệu không phải một IMEI 15 số. Nội dung: ' +
+              raw,
+              'error'
+            );
+            return;
+          }
+
+          decoded = true;
+
+          manualImei.value = digits;
+
+          const format = result.getBarcodeFormat
+            ? result.getBarcodeFormat()
+            : 'Mã vạch 1D';
+
+          showStatus(
+            'Quét thành công! IMEI: ' + digits +
+            ' | Định dạng: ' + format,
+            'success'
+          );
+
+          // Dừng camera sau khi đọc thành công
+          if (controls) {
+            controls.stop();
+            controls = null;
+          }
         }
       );
 
+      if (currentToken !== scanToken || decoded) {
+        resultControls.stop();
+        return;
+      }
+
       controls = resultControls;
-      showStatus('Camera đã mở. Hãy đưa mã IMEI vào giữa khung hình.');
+
+      // Yêu cầu camera lấy nét liên tục nếu thiết bị hỗ trợ
+      try {
+        const stream = video.srcObject;
+        const track = stream?.getVideoTracks()[0];
+
+        if (track && track.getCapabilities) {
+          const capabilities = track.getCapabilities();
+
+          if (capabilities.focusMode &&
+              capabilities.focusMode.includes('continuous')) {
+            await track.applyConstraints({
+              advanced: [{ focusMode: 'continuous' }]
+            });
+          }
+        }
+      } catch (focusError) {
+        console.log('Thiết bị không hỗ trợ chỉnh focus:', focusError);
+      }
+
+      showStatus(
+        'Camera đã mở. Đang tìm mã vạch 1D...'
+      );
 
     } catch (err) {
-      console.error(err);
+      console.error('Scanner error:', err);
 
       showStatus(
         'Không thể mở camera: ' +
         (err.name || 'Error') + ' - ' +
-        (err.message || 'Không rõ nguyên nhân')
+        (err.message || 'Không rõ nguyên nhân'),
+        'error'
+      );
+    }
+  }
+
+  async function toggleTorch() {
+    if (!controls) {
+      showStatus('Hãy mở camera trước.', 'error');
+      return;
+    }
+
+    try {
+      torchEnabled = !torchEnabled;
+
+      await controls.switchTorch(torchEnabled);
+
+      document.getElementById('torchBtn').textContent =
+        torchEnabled ? 'Tắt đèn flash' : 'Bật đèn flash';
+
+    } catch (err) {
+      torchEnabled = false;
+
+      showStatus(
+        'Thiết bị hoặc trình duyệt không hỗ trợ đèn flash.',
+        'error'
       );
     }
   }
@@ -185,12 +420,15 @@
     const imei = manualImei.value.replace(/\D/g, '');
 
     if (!/^\d{15}$/.test(imei)) {
-      showStatus('IMEI phải có đúng 15 chữ số.');
+      showStatus('IMEI phải có đúng 15 chữ số.', 'error');
       return;
     }
 
     if (!window.opener || window.opener.closed) {
-      showStatus('Không tìm thấy trang quản lý sản phẩm đang mở.');
+      showStatus(
+        'Không tìm thấy trang quản lý sản phẩm đang mở. Hãy mở scanner từ trang quản lý.',
+        'error'
+      );
       return;
     }
 
@@ -202,22 +440,32 @@
       targetOrigin || '*'
     );
 
-    showStatus('Đã gửi IMEI về trang quản lý.');
+    showStatus('Đã gửi IMEI về trang quản lý.', 'success');
+
     stopScanner();
 
     setTimeout(() => window.close(), 700);
   }
 
   document.getElementById('sendBtn').onclick = sendImei;
+
   document.getElementById('retryBtn').onclick = startScanner;
+
+  document.getElementById('torchBtn').onclick = toggleTorch;
+
   document.getElementById('closeBtn').onclick = () => {
     stopScanner();
     window.close();
   };
 
+  manualImei.addEventListener('input', function() {
+    this.value = this.value.replace(/\D/g, '').slice(0, 15);
+  });
+
   window.addEventListener('beforeunload', stopScanner);
 
   startScanner();
 </script>
+
 </body>
 </html>
