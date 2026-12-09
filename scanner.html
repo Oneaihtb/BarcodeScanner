@@ -1,0 +1,223 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quét mã IMEI</title>
+
+  <script src="https://unpkg.com/@zxing/browser@latest"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      color: #172033;
+    }
+
+    .container {
+      max-width: 480px;
+      margin: auto;
+      background: white;
+      padding: 18px;
+      border-radius: 14px;
+    }
+
+    h2 { margin-top: 0; }
+
+    video {
+      width: 100%;
+      background: #111;
+      border-radius: 10px;
+      display: block;
+      min-height: 220px;
+      object-fit: cover;
+    }
+
+    button {
+      width: 100%;
+      padding: 13px;
+      margin-top: 12px;
+      border: 0;
+      border-radius: 8px;
+      background: #2563eb;
+      color: white;
+      font-size: 16px;
+    }
+
+    button.secondary { background: #475569; }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      margin-top: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 17px;
+    }
+
+    #status {
+      margin-top: 12px;
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+
+<body>
+<div class="container">
+  <h2>Quét mã IMEI</h2>
+
+  <video id="video" autoplay muted playsinline></video>
+
+  <div id="status">Đang chuẩn bị camera...</div>
+
+  <input id="manualImei"
+         type="text"
+         inputmode="numeric"
+         maxlength="15"
+         placeholder="Hoặc nhập IMEI thủ công">
+
+  <button id="sendBtn">Gửi IMEI về trang sản phẩm</button>
+  <button class="secondary" id="retryBtn">Mở lại camera</button>
+  <button class="secondary" id="closeBtn">Đóng trang quét</button>
+</div>
+
+<script>
+  const video = document.getElementById('video');
+  const statusBox = document.getElementById('status');
+  const manualImei = document.getElementById('manualImei');
+
+  const params = new URLSearchParams(location.search);
+  const targetOrigin = params.get('targetOrigin');
+
+  let controls = null;
+  let currentImei = '';
+
+  function showStatus(message) {
+    statusBox.textContent = message;
+  }
+
+  function stopScanner() {
+    if (controls) {
+      controls.stop();
+      controls = null;
+    }
+
+    if (video.srcObject) {
+      video.srcObject.getTracks().forEach(track => track.stop());
+      video.srcObject = null;
+    }
+  }
+
+  async function startScanner() {
+    stopScanner();
+
+    if (!window.isSecureContext) {
+      showStatus('Trang quét cần được mở bằng HTTPS.');
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      showStatus('Trình duyệt không hỗ trợ truy cập camera.');
+      return;
+    }
+
+    if (!window.ZXingBrowser?.BrowserMultiFormatReader) {
+      showStatus('Không tải được thư viện quét mã. Hãy kiểm tra Internet.');
+      return;
+    }
+
+    showStatus('Đang yêu cầu quyền truy cập camera...');
+
+    try {
+      const reader = new ZXingBrowser.BrowserMultiFormatReader();
+
+      const resultControls = await reader.decodeFromConstraints(
+        {
+          audio: false,
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }
+        },
+        video,
+        (result, error) => {
+          if (!result) return;
+
+          const raw = result.getText().trim();
+          const matches = raw.match(/\d{15}/g);
+
+          if (!matches || matches.length !== 1) {
+            showStatus('Đã đọc được mã nhưng không tìm thấy duy nhất một IMEI 15 số: ' + raw);
+            return;
+          }
+
+          currentImei = matches[0];
+          manualImei.value = currentImei;
+
+          showStatus('Đã nhận diện IMEI: ' + currentImei);
+          stopScanner();
+        }
+      );
+
+      controls = resultControls;
+      showStatus('Camera đã mở. Hãy đưa mã IMEI vào giữa khung hình.');
+
+    } catch (err) {
+      console.error(err);
+
+      showStatus(
+        'Không thể mở camera: ' +
+        (err.name || 'Error') + ' - ' +
+        (err.message || 'Không rõ nguyên nhân')
+      );
+    }
+  }
+
+  function sendImei() {
+    const imei = manualImei.value.replace(/\D/g, '');
+
+    if (!/^\d{15}$/.test(imei)) {
+      showStatus('IMEI phải có đúng 15 chữ số.');
+      return;
+    }
+
+    if (!window.opener || window.opener.closed) {
+      showStatus('Không tìm thấy trang quản lý sản phẩm đang mở.');
+      return;
+    }
+
+    window.opener.postMessage(
+      {
+        type: 'IMEI_SCANNED',
+        imei: imei
+      },
+      targetOrigin || '*'
+    );
+
+    showStatus('Đã gửi IMEI về trang quản lý.');
+    stopScanner();
+
+    setTimeout(() => window.close(), 700);
+  }
+
+  document.getElementById('sendBtn').onclick = sendImei;
+  document.getElementById('retryBtn').onclick = startScanner;
+  document.getElementById('closeBtn').onclick = () => {
+    stopScanner();
+    window.close();
+  };
+
+  window.addEventListener('beforeunload', stopScanner);
+
+  startScanner();
+</script>
+</body>
+</html>
